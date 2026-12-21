@@ -475,9 +475,10 @@ amiga_symtab_read (minimal_symbol_reader &reader,
 		 ELF-private part.  */
 	      if (type != ST_SYNTHETIC)
 		{
-		  /* Pass symbol size field in via BFD.  FIXME!!!  */
-		  elf_symbol_type *amiga_sym = (elf_symbol_type *) sym;
-		  msym->set_size  (amiga_sym->internal_elf_sym.st_size);
+		  /* jgdb: Amiga hunk symbols are not elf_symbol_type and carry
+		     no size: reading st_size here gave random sizes, and pc
+		     lookups failed past them ("Cannot find bounds of current
+		     function").  Leave the size unset.  */
 		}
 
 	      msym->filename = filesymname;
