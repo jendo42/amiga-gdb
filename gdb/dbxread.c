@@ -2681,6 +2681,12 @@ process_one_symbol (int type, int desc, CORE_ADDR valu, const char *name,
       {
 	const char *p;
 
+	/* Amiga hunks all start at 0, so the value alone does not tell
+	   the hunk: define_symbol picks the section and adds its offset
+	   (amiga_static_symbol_section).  */
+	if (bfd_get_flavour (objfile->obfd) == bfd_target_amiga_flavour)
+	  goto define_a_symbol;
+
 	/* Normal object file and NLMs have non-zero text seg offsets,
 	   but don't need their static syms offset in this fashion.
 	   XXX - This is really a crock that should be fixed in the

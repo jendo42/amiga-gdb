@@ -645,6 +645,67 @@ static const struct symbol_register_ops stab_register_funcs = {
 static int stab_register_index;
 static int stab_regparm_index;
 
+/* Amiga hunk files: every hunk starts at address 0, so the value of an
+   N_STSYM/N_LCSYM static does not say which hunk it is in, and the
+   generic stabs code assumed the wrong one (const tables in the code
+   hunk were read from the data hunk).  Pick the hunk here:
+   - N_LCSYM: bss;
+   - const-qualified objects (also arrays of them): the linker puts
+     .rodata into the code hunk;
+   - anything else: data.
+   A value past the end of the chosen hunk but inside another one
+   falls back to that one.  The section is set explicitly, so later
+   relocation moves the symbol with its own hunk.  */
+
+static bool
+amiga_type_is_const (struct type *t)
+{
+  while (t != nullptr && t->code () == TYPE_CODE_ARRAY)
+    t = TYPE_TARGET_TYPE (t);
+  return t != nullptr && TYPE_CONST (t);
+}
+
+static int
+amiga_static_symbol_section (struct objfile *objfile, struct type *t,
+			     CORE_ADDR valu, int type)
+{
+  int text = SECT_OFF_TEXT (objfile);
+  int data = SECT_OFF_DATA (objfile);
+  int bss = SECT_OFF_BSS (objfile);
+  int want;
+
+  if (type == N_LCSYM)
+    want = bss;
+  else if (amiga_type_is_const (t))
+    want = text;
+  else
+    want = data;
+
+  auto fits = [&] (int idx)
+    {
+      if (idx < 0)
+	return false;
+      asection *sect = objfile->sections[idx].the_bfd_section;
+      return sect != nullptr && valu < bfd_section_size (sect);
+    };
+
+  if (fits (want))
+    return want;
+  for (int idx : { text, data, bss })
+    if (fits (idx))
+      return idx;
+  return want;
+}
+
+static void
+amiga_set_static_address (struct symbol *sym, struct objfile *objfile,
+			  CORE_ADDR valu, int type)
+{
+  int idx = amiga_static_symbol_section (objfile, sym->type (), valu, type);
+  sym->set_section_index (idx);
+  sym->set_value_address (valu + objfile->section_offsets[idx]);
+}
+
 struct symbol *
 define_symbol (CORE_ADDR valu, const char *string, int desc, int type,
 	       struct objfile *objfile)
@@ -1179,7 +1240,11 @@ define_symbol (CORE_ADDR valu, const char *string, int desc, int type,
       /* Static symbol at top level of file.  */
       sym->set_type (read_type (&p, objfile));
       sym->set_aclass_index (LOC_STATIC);
-      sym->set_value_address (valu);
+      if (bfd_get_flavour (objfile->obfd) == bfd_target_amiga_flavour
+	  && (type == N_STSYM || type == N_LCSYM || type == N_ROSYM))
+	amiga_set_static_address (sym, objfile, valu, type);
+      else
+	sym->set_value_address (valu);
       sym->set_domain (VAR_DOMAIN);
       add_symbol_to_list (sym, get_file_symbols ());
       break;
@@ -1343,7 +1408,11 @@ define_symbol (CORE_ADDR valu, const char *string, int desc, int type,
       /* Static symbol of local scope.  */
       sym->set_type (read_type (&p, objfile));
       sym->set_aclass_index (LOC_STATIC);
-      sym->set_value_address (valu);
+      if (bfd_get_flavour (objfile->obfd) == bfd_target_amiga_flavour
+	  && (type == N_STSYM || type == N_LCSYM || type == N_ROSYM))
+	amiga_set_static_address (sym, objfile, valu, type);
+      else
+	sym->set_value_address (valu);
       sym->set_domain (VAR_DOMAIN);
       add_symbol_to_list (sym, get_local_symbols ());
       break;
