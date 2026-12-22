@@ -1043,7 +1043,10 @@ define_symbol (CORE_ADDR valu, const char *string, int desc, int type,
 	  /* Allocate parameter information fields and fill them in.  */
 	  ftype->set_fields
 	    ((struct field *)
-	     TYPE_ALLOC (ftype, nsemi * sizeof (struct field)));
+	     TYPE_ZALLOC (ftype, nsemi * sizeof (struct field)));
+	  /* field () checks the index against the count: set the worst
+	     case first, the real count below.  */
+	  ftype->set_num_fields (nsemi);
 	  while (*p++ == ';')
 	    {
 	      struct type *ptype;
