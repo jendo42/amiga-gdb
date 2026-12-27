@@ -2269,8 +2269,11 @@ read_ofile_symtab (struct objfile *objfile, legacy_psymtab *pst)
 		 offsets) due to integer overflow.
 		 But we need to sign-extend the value for 64-bit debuggers,
 		 or we'll end up interpreting negative values as very large
-		 positive offsets.  */
-	    nlist.n_value = (nlist.n_value ^ 0x80000000) - 0x80000000;
+		 positive offsets.
+		 INTERNALIZE_SYMBOL may have sign-extended the value already,
+		 so drop the upper bits first.  */
+	    nlist.n_value = (((nlist.n_value & 0xffffffff) ^ 0x80000000)
+			     - 0x80000000);
 	  process_one_symbol (type, nlist.n_desc, nlist.n_value,
 			      namestring, section_offsets, objfile,
 			      PST_LANGUAGE (pst));
