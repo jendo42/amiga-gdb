@@ -2478,7 +2478,12 @@ process_one_symbol (int type, int desc, CORE_ADDR valu, const char *name,
       if (n_opt_found && desc == 1)
 	break;
 
-      valu += function_start_offset;
+      /* In Amiga hunk files the value is an address in the text hunk,
+	 not relative to the function.  */
+      if (bfd_get_flavour (objfile->obfd) == bfd_target_amiga_flavour)
+	valu += section_offsets[SECT_OFF_TEXT (objfile)];
+      else
+	valu += function_start_offset;
 
       push_context (desc, valu);
       break;
@@ -2491,7 +2496,12 @@ process_one_symbol (int type, int desc, CORE_ADDR valu, const char *name,
       if (n_opt_found && desc == 1)
 	break;
 
-      valu += function_start_offset;
+      /* In Amiga hunk files the value is an address in the text hunk,
+	 not relative to the function.  */
+      if (bfd_get_flavour (objfile->obfd) == bfd_target_amiga_flavour)
+	valu += section_offsets[SECT_OFF_TEXT (objfile)];
+      else
+	valu += function_start_offset;
 
       if (outermost_context_p ())
 	{
